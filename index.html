@@ -330,10 +330,56 @@ async function chargerAnnoncesVendeur() {
       sponsorisees.length;
 
     // Afficher les annonces personnelles
-    const zoneAnnonces = document.getElementById("mesAnnonces");
-    zoneAnnonces.innerHTML = "";
+const zoneAnnonces = document.getElementById("mesAnnonces");
+zoneAnnonces.innerHTML = "";
 
-    annoncesVendeur.forEach(annonce => {
+annoncesVendeur.forEach(annonce => {
+
+  const div = document.createElement("div");
+  div.className = "annonce";
+
+  const titre = document.createElement("h3");
+  titre.textContent = annonce.nom || "Sans nom";
+  div.appendChild(titre);
+
+  // Photo de l'annonce
+  if (annonce.imageUrl) {
+    const image = document.createElement("img");
+    image.src = annonce.imageUrl;
+    image.alt = annonce.nom;
+    image.style.width = "100%";
+    image.style.maxHeight = "220px";
+    image.style.objectFit = "cover";
+    image.style.borderRadius = "10px";
+
+    div.appendChild(image);
+  }
+
+  const prix = document.createElement("p");
+  prix.textContent =
+    Number(annonce.prix || 0).toLocaleString("fr-FR") + " GNF";
+
+  const ville = document.createElement("p");
+  ville.textContent = "📍 " + (annonce.ville || "");
+
+  div.append(prix, ville);
+
+  // Bouton modifier
+  const modifier = document.createElement("button");
+  modifier.textContent = "✏️ Modifier";
+  modifier.onclick = () => modifierAnnonce(annonce);
+
+  // Bouton supprimer
+  const supprimer = document.createElement("button");
+  supprimer.textContent = "🗑️ Supprimer";
+  supprimer.style.background = "#c62828";
+  supprimer.onclick = () => supprimerAnnonce(annonce);
+
+  div.append(modifier, supprimer);
+
+  zoneAnnonces.appendChild(div);
+
+});
 
       const div = document.createElement("div");
       div.className = "annonce";
@@ -359,13 +405,33 @@ async function chargerAnnoncesVendeur() {
 
     sponsorisees.forEach(annonce => {
 
-      const div = document.createElement("div");
-      div.className = "annonce";
-      div.textContent = "⭐ " + annonce.nom;
+  const div = document.createElement("div");
+  div.className = "annonce";
 
-      zoneSponsor.appendChild(div);
+  const titre = document.createElement("h3");
+  titre.textContent = "⭐ " + annonce.nom;
 
-    });
+  const dateFin = annonce.sponsorFin.toDate
+    ? annonce.sponsorFin.toDate()
+    : new Date(annonce.sponsorFin);
+
+  const joursRestants = Math.max(
+    0,
+    Math.ceil((dateFin.getTime() - Date.now()) / 86400000)
+  );
+
+  const duree = document.createElement("p");
+  duree.textContent = "⏳ " + joursRestants + " jours restants";
+
+  const prix = document.createElement("p");
+  prix.textContent =
+    Number(annonce.sponsorPrix || 0).toLocaleString("fr-FR") + " GNF";
+
+  div.append(titre, duree, prix);
+
+  zoneSponsor.appendChild(div);
+
+});
 
     // Récupérer les demandes de sponsoring
     const demandes = await getDocs(
