@@ -126,7 +126,38 @@
 
   <div id="authMessage"></div>
 </div>
-  
+ <!-- ESPACE VENDEUR KALO -->
+<div class="box" id="espaceVendeur" style="display:none;">
+
+  <h2>👤 Mon espace vendeur</h2>
+
+  <p id="bienvenueVendeur"></p>
+
+  <div class="annonce">
+    🛍️ Mes annonces publiées
+    <h2 id="totalAnnonces">0</h2>
+  </div>
+
+  <div class="annonce">
+    ⭐ Mes annonces sponsorisées
+    <h2 id="totalSponsorisees">0</h2>
+  </div>
+
+  <div class="annonce">
+    ⏳ Mes demandes en attente
+    <h2 id="totalDemandes">0</h2>
+  </div>
+
+  <h3>📋 Historique de mes annonces</h3>
+  <div id="mesAnnonces"></div>
+
+  <h3>⭐ Mes sponsorisations</h3>
+  <div id="mesSponsorisations"></div>
+
+  <h3>💳 Mes demandes de sponsoring</h3>
+  <div id="mesDemandes"></div>
+
+</div> 
 <header>
   <h1>🇬🇳 Kalo Guinée</h1>
   <p>Acheter, vendre et trouver des opportunités en Guinée</p>
@@ -209,12 +240,13 @@
   where
 } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
 
-  import {
+ import {
     getAuth,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
-    signOut
-  } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js";
+    signOut,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js"; 
 
   const firebaseConfig = {
     apiKey: "AIzaSyBpt3SFlC8uHi59v4_wd8HiVN-ZhqgMFPk",
@@ -228,9 +260,158 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const auth = getAuth(app);
-  
-  let toutesLesAnnonces = [];
+  // GESTION AUTOMATIQUE DE L'ESPACE VENDEUR
+onAuthStateChanged(auth, async (utilisateur) => {
 
+  const espace = document.getElementById("espaceVendeur");
+  const bienvenue = document.getElementById("bienvenueVendeur");
+
+  if (utilisateur) {
+
+    espace.style.display = "block";
+
+    bienvenue.textContent =
+      "Bienvenue dans ton espace vendeur : " + utilisateur.email;
+
+    await chargerAnnoncesVendeur();
+
+  } else {
+
+    espace.style.display = "none";
+
+  }
+
+});
+  let toutesLesAnnonces = [];
+  // CHARGER LES DONNÉES DE L'ESPACE VENDEUR
+async function chargerAnnoncesVendeur() {
+
+  const utilisateur = auth.currentUser;
+
+  if (!utilisateur) return;
+
+  try {
+
+    // Récupérer les annonces du vendeur connecté
+    const resultat = await getDocs(
+      query(
+        collection(db, "annonces"),
+        where("vendeurId", "==", utilisateur.uid)
+      )
+    );
+
+    const annoncesVendeur = resultat.docs.map(document => ({
+      id: document.id,
+      ...document.data()
+    }));
+
+    // Nombre total d'annonces
+    document.getElementById("totalAnnonces").textContent =
+      annoncesVendeur.length;
+
+    // Annonces sponsorisées actives
+    const maintenant = Date.now();
+
+    const sponsorisees = annoncesVendeur.filter(annonce => {
+
+      if (!annonce.sponsorise || !annonce.sponsorFin) {
+        return false;
+      }
+
+      const dateFin = annonce.sponsorFin.toDate
+        ? annonce.sponsorFin.toDate().getTime()
+        : new Date(annonce.sponsorFin).getTime();
+
+      return dateFin > maintenant;
+
+    });
+
+    document.getElementById("totalSponsorisees").textContent =
+      sponsorisees.length;
+
+    // Afficher les annonces personnelles
+    const zoneAnnonces = document.getElementById("mesAnnonces");
+    zoneAnnonces.innerHTML = "";
+
+    annoncesVendeur.forEach(annonce => {
+
+      const div = document.createElement("div");
+      div.className = "annonce";
+
+      const titre = document.createElement("h3");
+      titre.textContent = annonce.nom || "Sans nom";
+
+      const prix = document.createElement("p");
+      prix.textContent =
+        Number(annonce.prix || 0).toLocaleString("fr-FR") + " GNF";
+
+      const ville = document.createElement("p");
+      ville.textContent = "📍 " + (annonce.ville || "");
+
+      div.append(titre, prix, ville);
+      zoneAnnonces.appendChild(div);
+
+    });
+
+    // Afficher les annonces sponsorisées
+    const zoneSponsor = document.getElementById("mesSponsorisations");
+    zoneSponsor.innerHTML = "";
+
+    sponsorisees.forEach(annonce => {
+
+      const div = document.createElement("div");
+      div.className = "annonce";
+      div.textContent = "⭐ " + annonce.nom;
+
+      zoneSponsor.appendChild(div);
+
+    });
+
+    // Récupérer les demandes de sponsoring
+    const demandes = await getDocs(
+      query(
+        collection(db, "demandesSponsorisation"),
+        where("vendeurId", "==", utilisateur.uid)
+      )
+    );
+
+    const demandesVendeur = demandes.docs.map(document => document.data());
+
+    // Compter les demandes en attente
+    const enAttente = demandesVendeur.filter(
+      demande => demande.statut === "en_attente"
+    );
+
+    document.getElementById("totalDemandes").textContent =
+      enAttente.length;
+
+    // Afficher l'historique des demandes
+    const zoneDemandes = document.getElementById("mesDemandes");
+    zoneDemandes.innerHTML = "";
+
+    demandesVendeur.forEach(demande => {
+
+      const div = document.createElement("div");
+      div.className = "annonce";
+
+      div.textContent =
+        "📦 " + demande.nomAnnonce +
+        " — " + demande.duree + " jours — " +
+        Number(demande.prix).toLocaleString("fr-FR") +
+        " GNF — " + demande.statut;
+
+      zoneDemandes.appendChild(div);
+
+    });
+
+  } catch (error) {
+
+    console.error("Erreur espace vendeur :", error);
+    alert("❌ Impossible de charger ton espace vendeur.");
+
+  }
+
+}
   window.creerCompte = async function() {
   const email = document.getElementById("email").value.trim();
   const motDePasse = document.getElementById("motDePasse").value;
