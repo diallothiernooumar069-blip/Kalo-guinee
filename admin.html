@@ -252,7 +252,26 @@ import {
           const vendeur = document.createElement("p");
           vendeur.textContent = "E-mail vendeur : " + (demande.vendeurEmail || "non renseigné");
           carte.appendChild(vendeur);
+          // Afficher la preuve de paiement Orange Money
+if (demande.preuvePaiementUrl) {
+  const titrePreuve = document.createElement("h4");
+  titrePreuve.textContent = "📸 Preuve de paiement :";
+  carte.appendChild(titrePreuve);
 
+  const imagePreuve = document.createElement("img");
+  imagePreuve.src = demande.preuvePaiementUrl;
+  imagePreuve.alt = "Preuve de paiement Orange Money";
+  imagePreuve.style.width = "100%";
+  imagePreuve.style.maxWidth = "400px";
+  imagePreuve.style.borderRadius = "10px";
+
+  carte.appendChild(imagePreuve);
+} else {
+  const absencePreuve = document.createElement("p");
+  absencePreuve.textContent = "⚠️ Aucune preuve de paiement envoyée.";
+  absencePreuve.className = "attente";
+  carte.appendChild(absencePreuve);
+}
           const date = document.createElement("p");
           const dateValue = demande.dateDemande?.toDate
             ? demande.dateDemande.toDate().toLocaleString("fr-FR")
