@@ -381,23 +381,6 @@ annoncesVendeur.forEach(annonce => {
 
 });
 
-      const div = document.createElement("div");
-      div.className = "annonce";
-
-      const titre = document.createElement("h3");
-      titre.textContent = annonce.nom || "Sans nom";
-
-      const prix = document.createElement("p");
-      prix.textContent =
-        Number(annonce.prix || 0).toLocaleString("fr-FR") + " GNF";
-
-      const ville = document.createElement("p");
-      ville.textContent = "📍 " + (annonce.ville || "");
-
-      div.append(titre, prix, ville);
-      zoneAnnonces.appendChild(div);
-
-    });
 
     // Afficher les annonces sponsorisées
     const zoneSponsor = document.getElementById("mesSponsorisations");
