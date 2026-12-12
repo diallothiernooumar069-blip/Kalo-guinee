@@ -852,97 +852,159 @@ annonces = [...annonces].sort((a, b) => {
       boutonSponsoriser.style.fontWeight = "bold";
 
       boutonSponsoriser.onclick = () => {
-  window.choisirDureeSponsorisation(annonce.id);
+  window.choisirDureeSponsorisation = async function(idAnnonce) {
+  const utilisateur = auth.currentUser;
+
+  if (!utilisateur) {
+    alert("🔐 Connecte-toi pour sponsoriser une annonce.");
+    return;
+  }
+
+  const annonce = toutesLesAnnonces.find(
+    item => item.id === idAnnonce
+  );
+
+  if (!annonce || annonce.vendeurId !== utilisateur.uid) {
+    alert("⛔ Annonce introuvable ou accès refusé.");
+    return;
+  }
+
+  try {
+    const demandesExistantes = await getDocs(
+      query(
+        collection(db, "demandesSponsorisation"),
+        where("vendeurId", "==", utilisateur.uid)
+      )
+    );
+
+    const demandeEnAttente = demandesExistantes.docs.some(docDemande => {
+      const demande = docDemande.data();
+
+      return demande.annonceId === annonce.id &&
+             demande.statut === "en_attente";
+    });
+
+    if (demandeEnAttente) {
+      alert("⏳ Une demande est déjà en attente pour cette annonce.");
+      return;
+    }
+
+    const choix = prompt(
+      "⭐ SPONSORISER MON ANNONCE\n\n" +
+      "1 - 7 jours : 10 000 GNF\n" +
+      "2 - 15 jours : 20 000 GNF\n" +
+      "3 - 30 jours : 50 000 GNF\n\n" +
+      "Entre 1, 2 ou 3 :"
+    );
+
+    if (choix === null) return;
+
+    const tarifs = {
+      "1": { jours: 7, prix: 10000 },
+      "2": { jours: 15, prix: 20000 },
+      "3": { jours: 30, prix: 50000 }
+    };
+
+    const formule = tarifs[choix.trim()];
+
+    if (!formule) {
+      alert("❌ Choix invalide.");
+      return;
+    }
+
+    const confirmer = confirm(
+      "PAIEMENT ORANGE MONEY\n\n" +
+      "Numéro : +224629343278\n" +
+      "Montant : " +
+      formule.prix.toLocaleString("fr-FR") +
+      " GNF\n\n" +
+      "Effectue d'abord le transfert, puis joins sa capture d'écran.\n\n" +
+      "Continuer ?"
+    );
+
+    if (!confirmer) return;
+
+    const fichierInput = document.createElement("input");
+    fichierInput.type = "file";
+    fichierInput.accept = "image/jpeg,image/png,image/webp";
+    fichierInput.style.display = "none";
+    document.body.appendChild(fichierInput);
+
+    const fichier = await new Promise(resolve => {
+      fichierInput.onchange = () => resolve(
+        fichierInput.files[0] || null
+      );
+      fichierInput.click();
+    });
+
+    fichierInput.remove();
+
+    if (!fichier) {
+      alert("⚠️ Aucune preuve sélectionnée. Demande annulée.");
+      return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(fichier.type)) {
+      alert("❌ Choisis une image JPG, PNG ou WEBP.");
+      return;
+    }
+
+    if (fichier.size > 5 * 1024 * 1024) {
+      alert("❌ La capture ne doit pas dépasser 5 Mo.");
+      return;
+    }
+
+    alert("⏳ Envoi de la preuve de paiement en cours...");
+
+    const formData = new FormData();
+    formData.append("file", fichier);
+    formData.append("upload_preset", "kalo_photos");
+
+    const reponse = await fetch(
+      "https://api.cloudinary.com/v1_1/kkacibse/image/upload",
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    const resultatImage = await reponse.json();
+
+    if (!reponse.ok || !resultatImage.secure_url) {
+      console.error(resultatImage);
+      throw new Error("Échec de l'envoi de la preuve.");
+    }
+
+    await addDoc(collection(db, "demandesSponsorisation"), {
+      annonceId: annonce.id,
+      nomAnnonce: annonce.nom,
+      vendeurId: utilisateur.uid,
+      vendeurEmail: utilisateur.email || "",
+      duree: formule.jours,
+      prix: formule.prix,
+      preuvePaiementUrl: resultatImage.secure_url,
+      statut: "en_attente",
+      dateDemande: new Date()
+    });
+
+    alert(
+      "🇬🇳 KALO GUINÉE\n\n" +
+      "✅ Demande et preuve enregistrées !\n\n" +
+      "Annonce : " + annonce.nom + "\n" +
+      "Durée : " + formule.jours + " jours\n" +
+      "Montant : " + formule.prix.toLocaleString("fr-FR") + " GNF\n\n" +
+      "⏳ L'administration doit vérifier ton paiement avant d'activer le sponsoring."
+    );
+
+  } catch (error) {
+    console.error("Erreur sponsoring :", error);
+
+    alert(
+      "❌ Une erreur est survenue.\n" +
+      "Vérifie ta connexion et les règles Firestore."
+    );
+  }
 };
-
-      div.appendChild(boutonSponsoriser);
-    }
-
-    // Ajouter l'annonce à la page
-    zone.appendChild(div);
-  });
-}
-   // MODIFIER UNE ANNONCE
-  window.modifierAnnonce = async function(annonce) {
-    const utilisateur = auth.currentUser;
-
-    if (!utilisateur || utilisateur.uid !== annonce.vendeurId) {
-      alert("⛔ Tu ne peux modifier que tes propres annonces.");
-      return;
-    }
-
-    const nouveauNom = prompt(
-      "Nom du produit :",
-      annonce.nom || ""
-    );
-
-    if (nouveauNom === null) return;
-
-    const nouveauPrix = prompt(
-      "Prix en GNF :",
-      annonce.prix || ""
-    );
-
-    if (nouveauPrix === null) return;
-
-    const nouveauTelephone = prompt(
-      "Numéro de téléphone :",
-      annonce.telephone || ""
-    );
-
-    if (nouveauTelephone === null) return;
-
-    const nouvelleVille = prompt(
-      "Ville :",
-      annonce.ville || ""
-    );
-
-    if (nouvelleVille === null) return;
-
-    if (
-      !nouveauNom.trim() ||
-      !nouveauPrix.trim() ||
-      !nouveauTelephone.trim() ||
-      !nouvelleVille.trim() ||
-      !Number.isFinite(Number(nouveauPrix)) ||
-      Number(nouveauPrix) <= 0
-    ) {
-      alert("⚠️ Vérifie les informations et le prix.");
-      return;
-    }
-
-    const villesAutorisees = [
-      "Conakry",
-      "Kindia",
-      "Labé",
-      "Mamou",
-      "Kankan",
-      "N'zérékoré",
-      "Boké",
-      "Faranah"
-    ];
-
-    if (!villesAutorisees.includes(nouvelleVille.trim())) {
-      alert("⚠️ Choisis une ville proposée sur Kalo Guinée.");
-      return;
-    }
-
-    try {
-      await updateDoc(doc(db, "annonces", annonce.id), {
-        nom: nouveauNom.trim(),
-        prix: Number(nouveauPrix),
-        telephone: nouveauTelephone.trim(),
-        ville: nouvelleVille.trim()
-      });
-
-      alert("✅ Annonce modifiée avec succès !");
-      await chargerAnnonces();
-
-    } catch (error) {
-      console.error("Erreur de modification :", error);
-      alert("❌ Impossible de modifier l'annonce. Vérifie les règles Firestore.");
-    }
-  };
 
 
   // SUPPRIMER UNE ANNONCE
